@@ -1,0 +1,14 @@
+# 数据集 cow_bcs_smoke 的配置：由 odp data new 生成的初稿，确认无误后提交进 git。
+# 这是人写的文件：程序只读，不会改写它。
+name: cow_bcs_smoke
+source:
+  format: voc  # 可选的格式：coco、labelme、voc、yolo
+  dir: cow_bcs_smoke  # 原始数据目录，相对 data/raw/
+  missing_label: unlabeled  # 没有标注文件的图片：unlabeled（未标注）或 no_objects（确认无目标）
+# 类别表：顺序就是类别编号（第一个是 0）。下面是从原始数据里统计出来的，按目标数从多到少排列，请确认顺序。
+classes: ["3.25", "3.5", "3.75", "4.0", "4.25"]
+# 冒烟子集只为验证链路,类别顺序与 cow_bcs 完全一致;划分用默认 hash(组太少时 group 会整组偏斜)。
+# 只检测其中几类时写 detect，编号按这里的顺序重新排；不写就是上面的全部，例如：
+# detect: [helmet]
+# 画框时显示的名字，可以只写一部分，例如：
+# display_names: {helmet: 已戴安全帽, head: 未戴安全帽}

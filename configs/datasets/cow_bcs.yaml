@@ -1,0 +1,25 @@
+# 数据集 cow_bcs 的配置：由 odp data new 生成的初稿，确认无误后提交进 git。
+# 这是人写的文件：程序只读，不会改写它。
+name: cow_bcs
+source:
+  format: voc  # 可选的格式：coco、labelme、voc、yolo
+  dir: cow_bcs  # 原始数据目录，相对 data/raw/
+  missing_label: unlabeled  # 没有标注文件的图片：unlabeled（未标注）或 no_objects（确认无目标）
+# 类别表：顺序就是类别编号（第一个是 0）。下面是从原始数据里统计出来的，按目标数从多到少排列，请确认顺序。
+classes: ["3.25", "3.5", "3.75", "4.0", "4.25"]
+# 只检测其中几类时写 detect，编号按这里的顺序重新排；不写就是上面的全部，例如：
+# detect: [helmet]
+# 画框时显示的名字，可以只写一部分，例如：
+# display_names: {helmet: 已戴安全帽, head: 未戴安全帽}
+# 划分：按牛只/来源分组，同一来源的帧永远进同一份，防止视频相邻帧泄漏。
+# GS_/YM_ 式文件名 = 牧场_牛只编号_帧号；L-i/R-i 式每张编号唯一，自成一组。
+split:
+  method: group
+  params:
+    group_by: regex
+    pattern: "/(GS_\\d+|YM_\\d+|L-i\\d+|R-i\\d+)"
+# 清洗:质检确认的问题(2026-12-31,0 错误 2688 警告)——
+# 2669 个框越界 1~11 像素,裁剪到图内;19 张内容完全重复,丢弃后出现的那张。
+clean:
+  clip_box: [out_of_bounds]
+  drop_sample: [duplicate]

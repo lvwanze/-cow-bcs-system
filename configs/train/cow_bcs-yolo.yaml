@@ -1,0 +1,12 @@
+# 训练配方:cow_bcs 主模型(格式见 ADR 0020,四段)。
+# framework 段原样交给 Ultralytics;batch 留空由框架按显存自动,云 GPU 上可 --set framework.batch=64。
+dataset: cow_bcs@latest
+trainer:
+  name: ultralytics
+  params: {model: yolo11n.pt}
+framework:
+  epochs: 100
+  imgsz: 640
+tracking:
+  mlflow: true
+  experiment: cow_bcs

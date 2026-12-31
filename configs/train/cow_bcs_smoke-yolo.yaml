@@ -1,0 +1,10 @@
+# 冒烟配方:只在 cow_bcs_smoke 子集上验证链路,3 轮,不代表任何成绩。
+dataset: cow_bcs_smoke@latest
+trainer:
+  name: ultralytics
+  params: {model: yolo11n.pt}
+framework:
+  epochs: 3
+  imgsz: 640
+tracking:
+  mlflow: false
