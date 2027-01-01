@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% block h1 %}牛只档案{% endblock %}
+{% block body %}
+<div class="row">
+  <input type="text" id="newcow" placeholder="新建牛号，如 2157" size="12">
+  <input type="text" id="newbarn" placeholder="牛舍（可空）" size="8">
+  <button id="mkcow">新建牛</button><span id="mkmsg"></span>
+</div>
+<div id="c">载入中…</div>
+<script type="module">
+async function render() {
+  const j = await (await fetch('/api/cows')).json();
+  let h = '<table><tr><th>编号</th><th>牛舍（手动录入）</th><th>曲线</th><th>操作</th></tr>';
+  for (const c of j) h += `<tr><td>${c.cow_key}</td>
+<td><input data-barn id="b-${c.cow_key}" value="${c.barn ?? ''}" size="6">
+<button data-act="barn" data-key="${c.cow_key}">存</button></td>
+<td><a href="/cow/${encodeURIComponent(c.cow_key)}">档位曲线</a></td>
+<td><button data-act="del" data-key="${c.cow_key}">删除</button></td></tr>`;
+  document.getElementById('c').innerHTML = h + '</table>';
+}
+render();
+document.getElementById('c').addEventListener('click', async ev => {
+  const b = ev.target.closest('button[data-act]');
+  if (!b) return;
+  const key = b.dataset.key;
+  if (b.dataset.act === 'barn') {
+    const v = document.getElementById(`b-${key}`).value;
+    await fetch(`/api/cows/${encodeURIComponent(key)}/barn?barn=${encodeURIComponent(v)}`, {method: 'POST'});
+    b.textContent = '已存';
+    setTimeout(() => (b.textContent = '存'), 1200);
+  } else if (b.dataset.act === 'del') {
+    const pw = prompt(`删除牛只 ${key} 会连带删除其全部图片、表决与复核记录（上传文件保留）。输入管理员密码确认：`);
+    if (pw === null) return;
+    const r = await fetch(`/api/cows/${encodeURIComponent(key)}?password=${encodeURIComponent(pw)}`, {method: 'DELETE'});
+    const j = await r.json();
+    if (r.ok) { alert(`已删除 ${key}（清除 ${j.votes_removed} 条表决）`); render(); }
+    else alert(j.detail || '删除失败');
+  }
+});
+document.getElementById('mkcow').onclick = async () => {
+  const k = document.getElementById('newcow').value.trim();
+  const barn = document.getElementById('newbarn').value.trim();
+  if (!k) return;
+  const r = await fetch(`/api/cows?cow_key=${encodeURIComponent(k)}&barn=${encodeURIComponent(barn)}`, {method: 'POST'});
+  const j = await r.json();
+  document.getElementById('mkmsg').textContent = r.ok ? '' : (j.detail || '失败');
+  if (r.ok) { document.getElementById('newcow').value = ''; render(); }
+};
+</script>{% endblock %}

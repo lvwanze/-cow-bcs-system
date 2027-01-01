@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"><title>{% block title %}奶牛体况系统{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<nav>
+<a href="/">导入与记录</a><a href="/reviews">复核队列</a><a href="/cows">牛只档案</a>
+<a href="/stats">群体统计</a><a href="/settings">系统设置</a>
+</nav>
+<h1>{% block h1 %}{% endblock %}</h1>
+{% block body %}{% endblock %}
+</body></html>

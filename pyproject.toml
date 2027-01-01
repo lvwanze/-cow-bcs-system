@@ -11,8 +11,12 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"  # 锁定 3.12：深度学习依赖对 Python 版本敏感，全员用同一个小版本
 dependencies = [
     "click>=8.5.1",
+    "fastapi>=0.170.8",
+    "jinja2>=3.1.6",
     "pillow>=13.0.0",
+    "python-multipart>=0.0.37",
     "pyyaml>=6.0.4",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 # 命令入口：安装后，虚拟环境里会多出一个 odp 命令，它调用 odplatform.cli 模块里的 cli

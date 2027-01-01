@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block h1 %}系统设置{% endblock %}
+{% block body %}
+<table id="s">载入中…</table><button onclick="save()">保存设置</button><span id="msg"></span>
+<h2>修改管理员密码</h2>
+旧 <input type="password" id="old"> 新 <input type="password" id="new">
+<button onclick="pwd()">改密</button>
+<h2>重置</h2><button onclick="reset()">清空业务数据（保留设置）</button>
+<script>
+const keys = ['conf_min','vote_window','vote_min_coverage','review_disagreement','review_min_conf'];
+const names = {conf_min:'最低置信度', vote_window:'投票帧数（0=整组）', vote_min_coverage:'最低检出覆盖率',
+  review_disagreement:'复核分歧度线', review_min_conf:'复核胜出均分线'};
+async function load() {
+  const j = await (await fetch('/api/settings')).json();
+  document.getElementById('s').innerHTML = '<tr><th>项</th><th>值</th></tr>' +
+    keys.map(k => `<tr><td>${names[k]}</td><td><input id="k${k}" value="${j[k]}" size="8"></td></tr>`).join('');
+}
+async function save() {
+  const body = {}; keys.forEach(k => body[k] = document.getElementById('k' + k).value);
+  const r = await fetch('/api/settings', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  document.getElementById('msg').textContent = r.ok ? '已保存' : '失败';
+}
+async function pwd() {
+  const r = await fetch(`/api/settings/password?old=${document.getElementById('old').value}&new=${document.getElementById('new').value}`, {method:'POST'});
+  alert(r.ok ? '已修改' : JSON.stringify(await r.json()));
+}
+async function reset() {
+  const p = prompt('输入管理员密码以重置：');
+  const r = await fetch('/api/reset?password=' + encodeURIComponent(p || ''), {method:'POST'});
+  alert(r.ok ? '已重置' : JSON.stringify(await r.json()));
+}
+load();
+</script>{% endblock %}

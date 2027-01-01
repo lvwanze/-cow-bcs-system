@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block h1 %}群体五档分布{% endblock %}
+{% block body %}
+牛舍 <input id="barn" size="6"> <button onclick="load()">查询</button>
+<button onclick="loc.href='/api/stats/export?barn='+document.getElementById('barn').value">导出 CSV</button>
+<div id="out"></div>
+<script type="module">
+const grades = {{ grades | tojson }};
+async function load() {
+  const j = await (await fetch('/api/stats?barn=' + encodeURIComponent(document.getElementById('barn').value))).json();
+  const max = Math.max(...grades.map(g => j.distribution[g]), 1);
+  let h = '<svg width="520" height="240">';
+  grades.forEach((g, i) => {
+    const v = j.distribution[g], w = (v / max) * 400;
+    h += `<text x="8" y="${30 + i * 44}" font-size="14">${g}</text>
+    <rect x="60" y="${16 + i * 44}" width="${w}" height="20" fill="#4a90d9"/>
+    <text x="${66 + w}" y="${30 + i * 44}" font-size="13">${v} 头</text>`;
+  });
+  h += `</svg><p>共 ${j.total} 头（无法表决/未知 ${j.unknown}）</p>`;
+  document.getElementById('out').innerHTML = h;
+}
+const loc = window.location; load();
+</script>{% endblock %}

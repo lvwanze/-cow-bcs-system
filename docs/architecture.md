@@ -285,3 +285,37 @@ apps/web/                     Node 项目（Vite + Vue 3 + TypeScript），不�
 - 架构测试：Web 后端只导入列出的核心库模块，不导入命令行、桌面端、PySide6 与推理框架；核心库不导入任何应用、界面库与 Web 框架（修正了原先查不到任何东西的检查）。
 - 持续集成：只装核心库、装全部应用、前端（生成结果核对、类型检查、测试、构建）三种环境。
 - ADR：[0033](adr/0033-web-api-contract-and-history.md)。
+
+## 7. 奶牛体况业务层（自研）
+
+底座（上面各节）负责模型层：数据版本、训练、评估、错误分析与模型归档。业务层在此之上自研，分两个包：
+
+```
+src/odplatform/
+├── vote/          多帧投票算法（纯逻辑，无 Web/推理依赖，论文实验与系统共用）
+│   ├── frames.py    FrameHit；文件名 → 牛只分组键与帧号的解析（GS/YM 前缀、L-i/R-i 单图）
+│   └── voting.py    VoteConfig 窗口/覆盖率/复核阈值；置信度加权多数表决；一票否决式弃权
+└── app/           体况识别与群体统计系统（FastAPI，单机内网部署）
+    ├── db.py        SQLite 九表（records/cows/images/bcs_results/passes/vote_results/reviews/reports/operation_logs）
+    │                与系统设置（键值表 + PBKDF2 管理员密码），库文件在 var/（受保护区，不进 git）
+    ├── infer.py     模型卡加载与权重 MD5 核对；Predictor 协议；Ultralytics 真预测器（按类阈值过滤），
+    │                未装推理框架时退化为确定性 Stub，页面流程不中断
+    ├── screening.py 功能①筛选规则（无检出/框贴边/框过小）；功能③前置的按帧 IoU 贪心通行(pass)关联
+    ├── services.py  编排层：记录创建与图片入库（牛只归属：显式选牛 → 文件名解析 → 批次匿名牛）、
+    │                视频抽帧、批内切段+表决、复核队列与人工改判、牛只曲线、群体统计、CSV 报告导出、重置
+    └── web.py       七个页面与全部 JSON API（导入、复核、档案、统计、设置等）；模板在 app/templates/
+```
+
+依赖方向：`web → services → {vote, infer, screening, db} → common`；`vote` 不依赖 `app`；业务层只向下依赖基础层与模型归档（读训练运行目录的 `model.json` 与权重），底座不知道业务层的存在。
+
+端到端数据流：
+
+```
+导入(图片/视频抽帧) → 推理(模型卡按类阈值) → 筛选(无框/贴边/过小剔除)
+   → 批内 IoU 关联切段(一次通过=一段) → 置信度加权投票(覆盖率截窗前计算)
+   → 高分歧/低置信进复核队列(人工改判优先于机器结论)
+   → 牛只档位曲线 / 按牛舍与日期的群体五档分布 → CSV 报告
+```
+
+- 模型产物：云端训练的完整运行目录下载后放 `var/cloud-runs/train/<运行编号>/`，`infer.py` 按模型卡校验权重 MD5 后加载。
+- 投票算法与验收实验（docs/P2-多帧投票实验.md）用的是同一个 `vote` 包，论文数字与系统行为一致。

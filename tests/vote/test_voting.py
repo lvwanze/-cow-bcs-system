@@ -49,6 +49,15 @@ def test_tie_prefers_near_mean() -> None:
     assert abs(r.support - 0.5) < 1e-9
 
 
+def test_coverage_before_window_trim() -> None:
+    # 12 帧全有检出、总帧 12：窗口 5 不应把覆盖率压到 0.42
+    hits = [FrameHit(f"3.5/GS_3_{i}.jpg", "GS_3", i, "3.5", 0.9) for i in range(1, 13)]
+    r = vote(hits, 12, VoteConfig(window=5, min_coverage=0.6))
+    assert r.winner == "3.5"
+    assert not r.needs_review
+    assert r.frames_hit == 5  # 实际参与表决的是最新 5 帧
+
+
 def test_empty_frames_zero_total() -> None:
     r = vote([], 0)
     assert r.winner is None

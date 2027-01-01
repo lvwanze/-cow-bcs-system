@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block h1 %}牛只 {{ cow_key }}{% endblock %}
+{% block body %}
+<div id="chart"></div><div id="tbl"></div>
+<script type="module">
+const grades = {{ grades | tojson }};
+const h = await (await fetch(`/api/cows/{{ cow_key }}/history`)).json();
+let rows = '<table><tr><th>时间</th><th>表决档位</th><th>复核修正</th><th>分歧度</th></tr>';
+for (const r of h) rows += `<tr><td>${r.started_at}</td><td>${r.winner ?? '—'}</td><td>${r.reviewed ?? ''}</td><td>${r.disagreement.toFixed(2)}</td></tr>`;
+document.getElementById('tbl').innerHTML = rows + '</table>';
+const pts = h.map((r, i) => {
+  const g = r.reviewed ?? r.winner; if (!g) return '';
+  const x = 40 + i * 60, y = 40 + (grades.length - 1 - grades.indexOf(g)) * 50;
+  return `<circle cx="${x}" cy="${y}" r="5"/><text x="${x}" y="${y - 10}" font-size="12" text-anchor="middle">${g}</text>`;
+}).join('');
+const grid = grades.map((g, i) => `<text x="8" y="${40 + (grades.length - 1 - i) * 50 + 4}" font-size="12">${g}</text>`).join('');
+const line = h.filter(r => (r.reviewed ?? r.winner)).map((r, i, arr) =>
+  `<polyline fill="none" stroke="#888" points="${arr.map((s, k) => `${40 + (h.indexOf(s))*60},${40 + (grades.length - 1 - grades.indexOf(s.reviewed ?? s.winner)) * 50}`).join(' ')}"/>`).slice(0,1);
+document.getElementById('chart').innerHTML = `<svg width="${60*Math.max(h.length,4)+80}" height="280">${grid}${line.join('')}${pts}</svg>`;
+</script>{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block h1 %}记录 #{{ rec.id }}{% endblock %}
+{% block body %}
+<p>模型：{{ rec.model_ref }} ｜ 备注：{{ rec.note }}</p>
+<div id="detail">载入中…</div>
+<script type="module">
+const r = await fetch(`/api/records/{{ rec.id }}`); const j = await r.json();
+let h = '<h2>表决结果（按分歧度）</h2><table><tr><th>牛只</th><th>胜出档</th><th>支持度</th><th>分歧度</th><th>帧(检出/总)</th><th>复核</th></tr>';
+for (const v of j.votes) h += `<tr><td><a href="/cow/${v.cow_key}">${v.cow_key}</a></td><td>${v.winner ?? '无法表决'}</td>
+<td>${v.support.toFixed(2)}</td><td>${v.disagreement.toFixed(2)}</td><td>${v.frames_hit}/${v.frames_total}</td>
+<td>${v.needs_review ? `<span class="badge warn">${v.reason}</span>` : '<span class="badge ok">通过</span>'}</td></tr>`;
+h += '</table><h2>帧明细</h2><table><tr><th>帧</th><th>牛只</th><th>筛选</th><th>识别结果</th></tr>';
+for (const im of j.images) h += `<tr><td><img src="/api/images/${im.id}/file" width="96"></td><td>${im.cow_key}</td>
+<td>${im.kept ? '通过' : '<span class="badge warn">' + im.drop_reason + '</span>'}</td>
+<td>${im.dets.map(d => `${d.grade}（${d.conf.toFixed(2)}）`).join('<br>')}</td></tr>`;
+document.getElementById('detail').innerHTML = h + '</table>';
+</script>
+{% endblock %}

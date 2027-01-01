@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block h1 %}人工复核队列{% endblock %}
+{% block body %}
+<p>低置信度 / 高分歧优先。修正后原档位与最终档位都留痕，可回流训练。</p>
+<div id="q">载入中…</div>
+<script>
+const grades = {{ grades | tojson }};
+async function load() {
+  const j = await (await fetch('/api/reviews')).json();
+  if (!j.length) { document.getElementById('q').textContent = '队列为空'; return; }
+  let h = '<table><tr><th>牛只</th><th>机器结论</th><th>分歧度</th><th>原因</th><th>帧证据</th><th>修正为</th><th></th></tr>';
+  for (const v of j) {
+    h += `<tr><td><a href="/cow/${v.cow_key}">${v.cow_key}</a></td><td>${v.winner ?? '无法表决'}</td>
+    <td>${v.disagreement.toFixed(2)}</td><td>${v.reason}</td>
+    <td>${v.frames.map(f => `${f.frame_no}:${f.grade}(${f.conf.toFixed(2)})`).join(' ')}</td>
+    <td><select id="g${v.id}">${grades.map(g => `<option>${g}</option>`).join('')}</select></td>
+    <td><button onclick="fix(${v.id})">提交复核</button></td></tr>`;
+  }
+  document.getElementById('q').innerHTML = h + '</table>';
+}
+async function fix(id) {
+  const grade = document.getElementById('g' + id).value;
+  const r = await fetch(`/api/reviews/${id}?grade=${grade}&reviewer=admin`, {method: 'POST'});
+  if (r.ok) load(); else alert(JSON.stringify(await r.json()));
+}
+load();
+</script>
+{% endblock %}

@@ -53,11 +53,11 @@ def vote(frames: Sequence[FrameHit], total_frames: int, config: VoteConfig = Vot
         表决结论；``winner`` 为 ``None`` 表示覆盖率不足、无法表决。
     """
 
+    coverage = (len(frames) / total_frames) if total_frames else 0.0
     if config.window is not None and len(frames) > config.window:
         ordered = sorted(frames, key=lambda f: (f.frame_no is None, f.frame_no or 0))
         frames = ordered[-config.window :]
     n_hit = len(frames)
-    coverage = (n_hit / total_frames) if total_frames else 0.0
     if coverage < config.min_coverage:
         return VoteResult(
             cow_key=frames[0].cow_key if frames else "",

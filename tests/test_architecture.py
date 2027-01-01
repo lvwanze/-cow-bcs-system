@@ -212,6 +212,23 @@ def test_core_does_not_depend_on_any_app():
     assert any("PIL" in names for names in imports.values()), (
         "没有读到核心库的第三方导入：这条测试在空转"
     )
+    # 本项目把自研业务 Web 系统放在 odplatform.app（讲义里对应独立的 apps/api），
+    # 它本身就是「应用」，由 test_business_web_layer_isolated 单独约束；底座其余模块照常检查。
     for module, names in imports.items():
+        if module.startswith("app/"):
+            continue
         bad = {n for n in names if n.split(".")[0] in APP_AND_UI_PACKAGES}
         assert not bad, f"核心库的 {module} 不应导入 {sorted(bad)}"
+
+
+def test_business_web_layer_isolated():
+    """业务 Web 包只准向下依赖底座，底座其余模块不得反向知道 app/，也不得出现 Web 框架。"""
+
+    imports = app_imports(SRC / "odplatform")
+    assert any(m.startswith("app/") for m in imports), "app/ 包不存在，这条测试在空转"
+    for module, names in imports.items():
+        if module.startswith("app/"):
+            continue
+        assert "odplatform.app" not in names, f"底座模块 {module} 反向依赖了业务 Web 包"
+        web = {n for n in names if n.split(".")[0] in ("fastapi", "starlette", "uvicorn")}
+        assert not web, f"底座模块 {module} 不应导入 Web 框架 {sorted(web)}"

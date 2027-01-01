@@ -1,0 +1,71 @@
+{% extends "base.html" %}{% block h1 %}图像/视频导入与档位识别{% endblock %}
+{% block body %}
+<p class="hint">骨架版界面：功能可用、观感后续美化。给牛场自己的牛用时先在下方选牛或新建牛；文件名恰好是「牛号_序号」规律（如 GS_1003_7.jpg）时留「自动」即可。</p>
+<form id="up" enctype="multipart/form-data">
+  <div class="row">
+    <label>导入到牛只
+      <select id="cow"><option value="">（自动识别 / 本批记为匿名牛）</option></select>
+    </label>
+    <input type="text" id="newcow" placeholder="新建牛号，如 2157" size="10">
+    <button type="button" id="mkcow">新建</button><span id="mkmsg"></span>
+  </div>
+  <div class="row">
+    <input type="file" name="files" id="files" multiple accept="image/*,video/*">
+    <input type="text" name="note" placeholder="备注（可空）" size="24">
+    <button type="submit">上传识别</button>
+  </div>
+</form>
+<p id="upmsg"></p>
+<button onclick="seed()">初始化示例数据（数据集演示）</button><span id="seedmsg"></span>
+<h2>最近记录</h2>
+<table><tr><th>#</th><th>时间</th><th>类型</th><th>模型</th><th>备注</th><th></th></tr>
+{% for r in records %}<tr><td>{{ r.id }}</td><td>{{ r.created_at }}</td><td>{{ r.kind }}</td><td>{{ r.model_ref }}</td>
+<td>{{ r.note }}</td><td><a href="/record/{{ r.id }}">查看</a></td></tr>{% endfor %}</table>
+<script>
+async function loadCows() {
+  const j = await (await fetch('/api/cows')).json();
+  const sel = document.getElementById('cow');
+  for (const c of j) {
+    const o = document.createElement('option');
+    o.value = c.cow_key;
+    o.textContent = c.cow_key + (c.barn ? `（${c.barn}）` : '');
+    sel.append(o);
+  }
+}
+loadCows();
+document.getElementById('mkcow').onclick = async () => {
+  const k = document.getElementById('newcow').value.trim();
+  if (!k) return;
+  const r = await fetch(`/api/cows?cow_key=${encodeURIComponent(k)}`, {method: 'POST'});
+  const j = await r.json();
+  document.getElementById('mkmsg').textContent = r.ok ? `已新建 ${k}` : (j.detail || '失败');
+  if (r.ok) {
+    const sel = document.getElementById('cow');
+    const o = document.createElement('option');
+    o.value = k; o.textContent = k; sel.append(o); sel.value = k;
+    document.getElementById('newcow').value = '';
+  }
+};
+document.getElementById('up').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData();
+  for (const file of document.getElementById('files').files) f.append('files', file);
+  f.append('note', e.target.note.value);
+  f.append('cow_key', document.getElementById('cow').value);
+  const btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true;
+  document.getElementById('upmsg').textContent = '识别中（视频抽帧+推理较慢，请稍候）…';
+  const r = await fetch('/api/records', {method: 'POST', body: f});
+  const j = await r.json();
+  btn.disabled = false;
+  document.getElementById('upmsg').textContent = r.ok
+    ? `记录 #${j.record_id}${j.cow_key ? '（牛 ' + j.cow_key + '）' : ''}：通过 ${j.kept} 帧，剔除 ${j.dropped} 帧，表决 ${j.votes} 段`
+    : '失败：' + JSON.stringify(j);
+};
+async function seed() {
+  const r = await fetch('/api/seed', {method: 'POST'});
+  const j = await r.json();
+  document.getElementById('seedmsg').textContent = r.ok ? `已生成记录 #${j.record_id}（${j.images} 帧 / ${j.votes} 段表决）` : JSON.stringify(j);
+}
+</script>
+{% endblock %}
