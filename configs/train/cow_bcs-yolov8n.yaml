@@ -1,0 +1,12 @@
+# 对照模型:YOLOv8n(同数据、同轮数、同 imgsz,只有骨干不同)
+dataset: cow_bcs@latest
+trainer:
+  name: ultralytics
+  params:
+    model: yolov8n.pt
+framework:
+  epochs: 100
+  imgsz: 640
+tracking:
+  mlflow: true
+  experiment: cow_bcs
