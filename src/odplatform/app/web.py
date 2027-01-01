@@ -5,8 +5,10 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -32,6 +34,8 @@ from odplatform.app.infer import make_predictor
 _HERE = Path(__file__).parent
 _MODEL_RUN = "var/cloud-runs/train/20261231-222705-de0a"  # 主模型（cow-bcs-prod）
 
+logger = logging.getLogger(__name__)
+
 _state: dict = {}
 
 
@@ -45,12 +49,37 @@ def _predictor():
     return _state["predictor"]
 
 
+def _autoseed() -> None:
+    """首次运行后台灌示例数据：不阻塞启动，失败只记日志不影响页面。"""
+
+    from odplatform.common.paths import get_workspace
+
+    try:
+        raw = get_workspace() / "data" / "raw" / "cow_bcs"
+        if not raw.is_dir():
+            logger.info("未找到 %s，跳过自动示例数据", raw)
+            return
+        conn = connect(default_db_path())
+        try:
+            info = services.seed_demo(conn, _predictor(), raw, _MODEL_RUN)
+        finally:
+            conn.close()
+        logger.info(
+            "自动示例数据完成：记录 #%s，%s 帧，%s 段表决",
+            info["record_id"], info["images"], info["votes"],
+        )
+    except Exception:
+        logger.warning("自动示例数据失败（不影响使用，可在页面手动初始化）", exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db = connect(default_db_path())
     init_defaults(db)
     _state["db"] = db
     _state["predictor"] = None
+    if db.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 0:
+        threading.Thread(target=_autoseed, name="autoseed", daemon=True).start()
     yield
     db.close()
 
@@ -325,28 +354,11 @@ async def api_reset(password: str = ""):
 @app.post("/api/seed")
 async def api_seed():
     """初始化示例数据：取数据集若干牛只的代表帧跑完整流程（无 torch 时用占位预测器）。"""
+
     from odplatform.common.paths import get_workspace
 
-    db = _db()
     raw = get_workspace() / "data" / "raw" / "cow_bcs"
-    import re as _re
-
-    picked: list[Path] = []
-    for cls_dir in sorted(raw.glob("*")):
-        if not cls_dir.is_dir():
-            continue
-        per_cow: dict[str, list[Path]] = {}
-        for jpg in cls_dir.glob("GS_*.jpg"):
-            m = _re.match(r"GS_(\d+)_", jpg.stem)
-            if m:
-                per_cow.setdefault(m.group(1), []).append(jpg)
-        if per_cow:
-            best = max(per_cow.values(), key=len)
-            picked.extend(sorted(best, key=lambda pth: int(pth.stem.rsplit("_", 1)[1]))[:12])
-    if not picked:
-        raise HTTPException(400, "data/raw/cow_bcs 下没有 GS_/YM_ 图片，无法生成示例")
-    record_id = services.create_record(db, "image", _MODEL_RUN, "示例数据")
-    for src in picked:
-        services.ingest_image(db, record_id, src, _predictor())
-    n_votes = services.vote_record(db, record_id)
-    return {"record_id": record_id, "images": len(picked), "votes": n_votes}
+    try:
+        return services.seed_demo(_db(), _predictor(), raw, _MODEL_RUN)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc

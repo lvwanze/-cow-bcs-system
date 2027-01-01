@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -357,3 +358,48 @@ def delete_cow(conn: sqlite3.Connection, cow_key: str) -> int:
     conn.commit()
     log_operation(conn, "admin", "delete_cow", f"{cow_key} votes={len(vote_ids)}")
     return len(vote_ids)
+
+
+def seed_demo(
+    conn: sqlite3.Connection,
+    predictor: Predictor,
+    raw_dir: Path,
+    model_ref: str,
+    frames_per_cow: int = 12,
+) -> dict:
+    """生成示例数据：每个档位目录挑帧数最多的 GS 牛只的前 N 帧，走完整入库+表决流程。
+
+    Args:
+        conn: 业务库连接。
+        predictor: 预测器（无 torch 环境可为占位）。
+        raw_dir: 数据集原始目录（data/raw/cow_bcs）。
+        model_ref: 记录用的模型运行引用。
+        frames_per_cow: 每档取帧上限。
+
+    Returns:
+        {record_id, images, votes}。
+
+    Raises:
+        ValueError: 目录下没有任何可解析的 GS_ 图片。
+    """
+
+    picked: list[Path] = []
+    for cls_dir in sorted(raw_dir.glob("*")):
+        if not cls_dir.is_dir():
+            continue
+        per_cow: dict[str, list[Path]] = {}
+        for jpg in cls_dir.glob("GS_*.jpg"):
+            m = re.match(r"GS_(\d+)_", jpg.stem)
+            if m:
+                per_cow.setdefault(m.group(1), []).append(jpg)
+        if per_cow:
+            best = max(per_cow.values(), key=len)
+            picked.extend(sorted(best, key=lambda p: int(p.stem.rsplit("_", 1)[1]))[:frames_per_cow])
+    if not picked:
+        raise ValueError(f"{raw_dir} 下没有 GS_/YM_ 图片，无法生成示例")
+    record_id = create_record(conn, "image", model_ref, "示例数据")
+    for src in picked:
+        ingest_image(conn, record_id, src, predictor)
+    n_votes = vote_record(conn, record_id)
+    log_operation(conn, "system", "seed", f"record={record_id} images={len(picked)}")
+    return {"record_id": record_id, "images": len(picked), "votes": n_votes}
